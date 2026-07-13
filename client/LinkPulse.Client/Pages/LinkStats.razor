@@ -1,0 +1,114 @@
+@page "/links/{Code}/stats"
+@inject LinkApiClient Api
+
+<PageTitle>LinkPulse - Estatísticas de @Code</PageTitle>
+
+<section class="stats-section">
+    <div class="section-header">
+        <div>
+            <a class="back-link" href="links">&larr; Voltar para Meus Links</a>
+            <h1>Estatísticas de <code>@Code</code></h1>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <p class="alert alert-error">@_errorMessage</p>
+    }
+    else if (_stats is null)
+    {
+        <p class="muted">Carregando estatísticas...</p>
+    }
+    else
+    {
+        <div class="stats-summary">
+            <div class="stat-tile">
+                <span class="stat-tile-value">@_stats.TotalClicks</span>
+                <span class="stat-tile-label">cliques no total</span>
+            </div>
+            <div class="stat-tile">
+                <span class="stat-tile-value">@_stats.DailySeries.Sum(d => d.Count)</span>
+                <span class="stat-tile-label">cliques nos últimos @_stats.DailySeries.Count dias</span>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h2>Cliques por dia (últimos @_stats.DailySeries.Count dias)</h2>
+            @((MarkupString)BuildChartSvg(_stats.DailySeries))
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter]
+    public string Code { get; set; } = string.Empty;
+
+    private LinkStatsResponse? _stats;
+    private string? _errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _stats = null;
+        _errorMessage = null;
+        try
+        {
+            _stats = await Api.GetStatsAsync(Code);
+            if (_stats is null)
+            {
+                _errorMessage = $"Nenhuma estatística encontrada para o código '{Code}'.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Não foi possível carregar as estatísticas: {ex.Message}";
+        }
+    }
+
+    private static string BuildChartSvg(IReadOnlyList<DailyClickCountResponse> series)
+    {
+        const int width = 760;
+        const int height = 260;
+        const int paddingLeft = 30;
+        const int paddingBottom = 40;
+        const int paddingTop = 20;
+        const int paddingRight = 10;
+
+        var plotWidth = width - paddingLeft - paddingRight;
+        var plotHeight = height - paddingTop - paddingBottom;
+
+        var maxCount = Math.Max(1, series.Count == 0 ? 1 : series.Max(d => d.Count));
+        var barCount = Math.Max(1, series.Count);
+        var barSlot = (double)plotWidth / barCount;
+        var barWidth = Math.Max(2, barSlot * 0.6);
+
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"<svg viewBox=\"0 0 {width} {height}\" class=\"bar-chart\" role=\"img\" aria-label=\"Gráfico de cliques por dia\">");
+
+        // Baseline axis.
+        sb.Append($"<line x1=\"{paddingLeft}\" y1=\"{height - paddingBottom}\" x2=\"{width - paddingRight}\" y2=\"{height - paddingBottom}\" class=\"chart-axis\" />");
+
+        for (var i = 0; i < series.Count; i++)
+        {
+            var day = series[i];
+            var barHeight = plotHeight * (day.Count / (double)maxCount);
+            var x = paddingLeft + i * barSlot + (barSlot - barWidth) / 2;
+            var y = height - paddingBottom - barHeight;
+
+            var showLabel = series.Count <= 10 || i % Math.Max(1, series.Count / 10) == 0 || i == series.Count - 1;
+            var shortLabel = day.Date.Length >= 5 ? day.Date.Substring(5) : day.Date;
+
+            sb.Append($"<g class=\"bar-group\">");
+            sb.Append($"<title>{day.Date}: {day.Count} clique(s)</title>");
+            sb.Append($"<rect x=\"{x.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" y=\"{y.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" width=\"{barWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" height=\"{barHeight.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" rx=\"2\" class=\"bar\" />");
+            if (showLabel)
+            {
+                var labelX = x + barWidth / 2;
+                sb.Append($"<text x=\"{labelX.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" y=\"{height - paddingBottom + 16}\" class=\"chart-label\">{shortLabel}</text>");
+            }
+            sb.Append("</g>");
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+}

@@ -1,0 +1,99 @@
+@page "/"
+@inject LinkApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>LinkPulse - Encurtador de URLs</PageTitle>
+
+<section class="hero">
+    <h1>Encurte links. Acompanhe cliques.</h1>
+    <p class="hero-subtitle">Cole uma URL longa abaixo e gere um link curto rastreável em segundos.</p>
+
+    <form class="shorten-form" @onsubmit="HandleSubmitAsync">
+        <input class="url-input"
+               type="text"
+               placeholder="https://exemplo.com/um-caminho-bem-longo-para-encurtar"
+               @bind="_urlInput"
+               @bind:event="oninput"
+               disabled="@_isSubmitting" />
+        <button class="btn btn-primary" type="submit" disabled="@_isSubmitting">
+            @(_isSubmitting ? "Gerando..." : "Encurtar")
+        </button>
+    </form>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <p class="alert alert-error">@_errorMessage</p>
+    }
+
+    @if (_lastCreatedLink is not null)
+    {
+        <div class="result-card">
+            <div class="result-row">
+                <span class="result-label">Link curto</span>
+                <div class="result-value">
+                    <a href="@_lastCreatedLink.ShortUrl" target="_blank" rel="noopener">@_lastCreatedLink.ShortUrl</a>
+                    <button class="btn btn-ghost" type="button" @onclick="CopyToClipboardAsync">
+                        @(_copied ? "Copiado!" : "Copiar")
+                    </button>
+                </div>
+            </div>
+            <div class="result-row">
+                <span class="result-label">URL original</span>
+                <div class="result-value result-value--muted">@_lastCreatedLink.OriginalUrl</div>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    private string _urlInput = string.Empty;
+    private string? _errorMessage;
+    private bool _isSubmitting;
+    private bool _copied;
+    private ShortLinkResponse? _lastCreatedLink;
+
+    private async Task HandleSubmitAsync()
+    {
+        _errorMessage = null;
+        _copied = false;
+
+        if (string.IsNullOrWhiteSpace(_urlInput))
+        {
+            _errorMessage = "Informe uma URL para encurtar.";
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var (link, error) = await Api.CreateShortLinkAsync(_urlInput.Trim());
+            if (error is not null)
+            {
+                _errorMessage = error;
+                return;
+            }
+
+            _lastCreatedLink = link;
+            _urlInput = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Não foi possível conectar à API: {ex.Message}";
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task CopyToClipboardAsync()
+    {
+        if (_lastCreatedLink is null)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", _lastCreatedLink.ShortUrl);
+        _copied = true;
+    }
+}

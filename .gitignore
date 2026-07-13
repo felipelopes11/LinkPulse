@@ -1,0 +1,45 @@
+# .NET build artifacts
+bin/
+obj/
+out/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# SQLite database files (created at runtime)
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+*.log
+
+# Test results
+[Tt]est[Rr]esult*/
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+.nuget/
+
+# Blazor / WebAssembly publish output
+publish/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment / secrets
+*.env
+appsettings.*.local.json

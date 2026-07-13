@@ -1,0 +1,84 @@
+@page "/links"
+@inject LinkApiClient Api
+
+<PageTitle>LinkPulse - Meus Links</PageTitle>
+
+<section class="links-section">
+    <div class="section-header">
+        <h1>Meus Links</h1>
+        <button class="btn btn-ghost" type="button" @onclick="LoadLinksAsync" disabled="@_isLoading">
+            @(_isLoading ? "Atualizando..." : "Atualizar")
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <p class="alert alert-error">@_errorMessage</p>
+    }
+
+    @if (_isLoading && _links is null)
+    {
+        <p class="muted">Carregando links...</p>
+    }
+    else if (_links is { Count: 0 })
+    {
+        <p class="muted">Nenhum link criado ainda. Volte para o início e encurte sua primeira URL.</p>
+    }
+    else if (_links is not null)
+    {
+        <table class="links-table">
+            <thead>
+                <tr>
+                    <th>Link curto</th>
+                    <th>URL original</th>
+                    <th>Criado em</th>
+                    <th>Cliques</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var link in _links)
+                {
+                    <tr>
+                        <td><code>@link.ShortUrl</code></td>
+                        <td class="truncate" title="@link.OriginalUrl">@link.OriginalUrl</td>
+                        <td>@link.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge">@link.ClickCount</span></td>
+                        <td>
+                            <a class="btn btn-ghost btn-sm" href="@($"links/{link.Code}/stats")">Ver estatísticas</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private List<ShortLinkSummaryResponse>? _links;
+    private bool _isLoading;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLinksAsync();
+    }
+
+    private async Task LoadLinksAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        try
+        {
+            _links = await Api.GetLinksAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Não foi possível carregar os links: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}
